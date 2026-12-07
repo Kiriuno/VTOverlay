@@ -21,6 +21,10 @@ const PKG = require('./package.json');
 // Started by the updater from its temp folder: copy the new version over the install folder and exit.
 const APPLYING_UPDATE = updater.applyIfRequested();
 const RECEIVER_ONLY = !!PKG.vtReceiverOnly || process.argv.includes('--viewer');
+// OBS builds (the Linux version) only make the camera output for OBS: no viewing, and nothing of
+// the avatar ever drawn over the screen (no Full screen / floating windows, no Show on my screen).
+const OBS_BUILD = !RECEIVER_ONLY && (!!PKG.vtObsOnly || process.argv.includes('--obs-build'));
+const APP_NAME = RECEIVER_ONLY ? 'VTOverlay Viewer' : OBS_BUILD ? 'VTOverlay OBS' : 'VTOverlay';
 
 // Dev mode (npm run dev): a broadcaster and a viewer started together, already linked. Dev rooms use
 // their own name prefix, so a dev app and a released app can never find each other's rooms.
@@ -192,14 +196,14 @@ function showReceiverWindow() {
 // ---------- launcher / sender ----------
 function showLauncher() {
   if (mainWin && !mainWin.isDestroyed()) {
-    mainWin.setSize(560, RECEIVER_ONLY ? 700 : 820);
+    mainWin.setSize(560, RECEIVER_ONLY ? 700 : OBS_BUILD ? 560 : 820);
     mainWin.center();
     mainWin.loadURL(pageUrl('launcher.html'));
     mainWin.show();
     return;
   }
   mainWin = newWindow({
-    width: 560, height: RECEIVER_ONLY ? 700 : 820, title: RECEIVER_ONLY ? 'VTOverlay Viewer' : 'VTOverlay',
+    width: 560, height: RECEIVER_ONLY ? 700 : OBS_BUILD ? 560 : 820, title: APP_NAME,
     backgroundColor: '#14121a', autoHideMenuBar: true,
   });
   mainWin.loadURL(pageUrl('launcher.html'));
@@ -213,6 +217,7 @@ const takeLaunchNotice = () => { const n = launchNotice; launchNotice = { justUp
 ipcMain.handle('get-config', () => ({
   ...takeLaunchNotice(),
   receiverOnly: RECEIVER_ONLY,
+  obsBuild: OBS_BUILD,
   displays: displayList(),
   version: PKG.version,
   autoUpdate: takeAutoUpdate(), // true only for the first start screen of this launch
@@ -226,7 +231,7 @@ function takeAutoUpdate() { const first = !autoUpdateDone; autoUpdateDone = true
 let updateAbort = null;
 ipcMain.on('update-cancel', () => updateAbort?.abort());
 ipcMain.handle('update-check', async () => {
-  lastUpdateInfo = await updater.check({ receiverOnly: RECEIVER_ONLY, version: PKG.version });
+  lastUpdateInfo = await updater.check({ receiverOnly: RECEIVER_ONLY, obsOnly: OBS_BUILD, version: PKG.version });
   return lastUpdateInfo;
 });
 ipcMain.handle('update-install', async (e) => {
@@ -260,7 +265,7 @@ function displayList() {
   });
 }
 
-ipcMain.handle('start-sender', (_e, o) => startSenderPage(o?.obs ? { obs: '' } : o?.room ? { room: '1' } : {}));
+ipcMain.handle('start-sender', (_e, o) => startSenderPage(o?.obs || OBS_BUILD ? { obs: '' } : o?.room ? { room: '1' } : {}));
 // joining someone else's room with your own avatar: the same broadcaster page, in co-host mode
 ipcMain.handle('start-guest', (_e, o) => {
   const code = String(o?.code || '').toUpperCase();
@@ -281,7 +286,7 @@ function startSenderPage(params = {}) {
     if (h !== b.height || y !== b.y) mainWin.setBounds({ ...b, y, height: h });
   };
   mainWin.removeAllListeners('moved'); mainWin.on('moved', fit);
-  mainWin.loadURL(pageUrl('sender.html', params));
+  mainWin.loadURL(pageUrl('sender.html', OBS_BUILD ? { ...params, noscreen: '1' } : params));
 }
 
 // Global hotkeys for the broadcaster (expressions, props). They work while another app has focus.
@@ -372,6 +377,7 @@ setInterval(() => {
 let mirrorWin = null, mirrorDisplayId = null;
 function closeMirror() { if (mirrorWin && !mirrorWin.isDestroyed()) { mirrorWin._managedClose = true; mirrorWin.destroy(); } mirrorWin = null; }
 ipcMain.on('mirror-open', (_e, opts = {}) => {
+  if (OBS_BUILD) return;
   // replacing it (another screen picked): the old one goes quietly, it's not "closed" for the broadcaster
   const old = mirrorWin; mirrorWin = null;
   if (old && !old.isDestroyed()) { old._managedClose = true; old.destroy(); }
@@ -410,6 +416,7 @@ function displayById(id) {
 
 ipcMain.handle('start-receiver', (_e, opts) => startReceiver(opts));
 function startReceiver(opts) {
+  if (OBS_BUILD) return;
   rx.code = opts.code;
   rx.name = opts.name || '';
   rx.mode = MODES.includes(opts.mode) ? opts.mode : 'floating';
@@ -729,7 +736,7 @@ function resetFloatingPosition() {
 app.whenReady().then(() => {
   if (APPLYING_UPDATE) return; // the updater is copying files; no windows
   updater.cleanup();
-  if (process.platform === 'win32') app.setAppUserModelId(RECEIVER_ONLY ? 'VTOverlay.Viewer' : 'VTOverlay');
+  if (process.platform === 'win32') app.setAppUserModelId(RECEIVER_ONLY ? 'VTOverlay.Viewer' : OBS_BUILD ? 'VTOverlay.OBS' : 'VTOverlay');
   registerProtocol();
   // Webcam only for the sender page; screen capture only for the overlay while sharing is on.
   session.defaultSession.setPermissionRequestHandler((wc, permission, cb) => {

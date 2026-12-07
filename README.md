@@ -16,10 +16,13 @@ Grab the latest version from **[Releases](https://github.com/Kiriuno/VTOverlay/r
 |---|---|
 | `VTOverlay-win32-x64.zip` | the broadcaster (can also view) |
 | `VTOverlay-Viewer-win32-x64.zip` | friends who only watch (smaller, no webcam code) |
+| `VTOverlay-OBS-linux-x64.zip` | Linux: your avatar for OBS only (see *Linux* below) |
 
 1. Unzip it into a folder you own, such as `Documents\VTOverlay` or your Desktop. Avoid `Program Files`, because the app needs to be able to update itself there.
 2. Run `VTOverlay.exe` / `VTOverlay-Viewer.exe`.
 3. Windows SmartScreen may warn the first time because the app isn't code-signed. Click **More info → Run anyway**.
+
+**Linux:** unzip it anywhere in your home folder and run `start.sh` (or `VTOverlay-OBS` directly). `start.sh` turns Chromium's sandbox off only on systems that don't allow it for apps outside the package manager (Ubuntu 24.04 and later, for example), where the app wouldn't start otherwise.
 
 **Updates:** the start screen checks this repo's latest release every time it opens, including when you come back to it after broadcasting or watching. If there's a newer one, it shows *Update available*: click **Update now** and the app downloads it, replaces itself and restarts (**Cancel** stops a download in progress). A release that comes out while you're broadcasting shows a notice in the sidebar. **Check for updates** is at the bottom of the start screen. If files are still in use, the app restarts on your current version and tells you to try again.
 
@@ -58,6 +61,10 @@ Grab the latest version from **[Releases](https://github.com/Kiriuno/VTOverlay/r
 ### OBS only
 
 **OBS only** on the start screen is for when you only want your avatar in OBS (or a virtual camera for Discord, Zoom…), with no viewers. The camera output opens by itself, and there's no viewer list and no placing on someone's screen. With **Avatars in the room** on **Just me**, nothing leaves your computer (no room code). Pick 2 to 5 and you get a room code so friends can **Join with my avatar** as co-hosts: they appear next to you in the camera output. Viewers who try that code are told you're only using OBS.
+
+### Linux (OBS version)
+
+The Linux version only does the **OBS only** part: your avatar in the camera output window for OBS (or a virtual camera), with **Avatars in the room** to let friends join as co-hosts. It can also **Join with my avatar** in a friend's room as a co-host. Nothing is ever shown over your screen: no watching, no Full screen or floating avatar and no **Show on my screen**. In OBS, capture the camera output window (on Wayland: *Screen Capture (PipeWire)*, then pick that window). Hotkeys may not work on Wayland, since it doesn't let apps listen for keys while another app has focus. It updates itself like the Windows versions.
 
 ### Several avatars in one room
 
@@ -106,7 +113,8 @@ Its ✕ hides it to the tray (the ^ next to the clock). Click the tray icon to b
 - **Can't connect at all:** some networks block direct connections (phone hotspots, campus or work Wi-Fi, CGNAT). Those need a TURN relay; see *Advanced* below.
 - **Wrong eye winks:** toggle **Swap left/right eyes & mouth**.
 - **Hotkey shows red:** another app already uses that combination; pick another.
-- **An update failed:** the details are in `%TEMP%\vtoverlay-update.log`. If it says files were in use, just click **Update now** again. Otherwise the usual cause is the app folder being in a protected place like `Program Files`.
+- **Linux: the app doesn't start:** run it with `start.sh`, not the `VTOverlay-OBS` file itself.
+- **An update failed:** the details are in `%TEMP%\vtoverlay-update.log` (on Linux: `/tmp/vtoverlay-update.log`). If it says files were in use, just click **Update now** again. Otherwise the usual cause is the app folder being in a protected place like `Program Files`.
 
 ---
 
@@ -122,6 +130,8 @@ npm start                # run from source (broadcast + view)
 npm run start-viewer     # run as the viewer-only app
 npm run package-all      # build dist/VTOverlay-win32-x64 and dist/VTOverlay-Viewer-win32-x64
 npm run release-zips     # same, plus the two zips a GitHub release needs
+npm run release-zip-linux   # the Linux OBS version: dist/VTOverlay-OBS-linux-x64 and its zip
+npm start -- --obs-build # run from source as the OBS version
 ```
 
 `npm run dev` starts both apps from your source folder with a fresh room code and joins the viewer to it. Dev apps use their own rooms (a different room-name prefix), so a dev broadcaster and a released viewer can never see each other, and the other way round. They also keep their own settings. Options: `npm run dev -- --mode=floating` (or `screen`), `--code=ABC123`, `--only=viewer`, `--cohosts=2` (1 to 4 co-hosts that join the dev broadcaster's room with their own avatar; the broadcaster starts with co-hosts enabled; each co-host keeps its own settings, so load a model in each one once and it's remembered), `--viewers=0` (no viewer), `--obs` (the broadcaster starts **OBS only**, no viewer; with `--cohosts=N` it opens a room for them). The viewer's connection status is printed in the terminal.

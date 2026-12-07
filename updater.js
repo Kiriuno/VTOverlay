@@ -28,11 +28,15 @@ function isNewer(latest, current) {
   return false;
 }
 
-function assetName(receiverOnly) {
-  return `${receiverOnly ? 'VTOverlay-Viewer' : 'VTOverlay'}-${process.platform}-${process.arch}.zip`;
+function assetName(receiverOnly, obsOnly) {
+  return `${receiverOnly ? 'VTOverlay-Viewer' : obsOnly ? 'VTOverlay-OBS' : 'VTOverlay'}-${process.platform}-${process.arch}.zip`;
 }
 
-async function check({ receiverOnly, version }) {
+// Linux: started with --no-sandbox (start.sh does that where the system blocks Chromium's sandbox)?
+// Then the processes the updater starts need it too.
+const passArgs = () => (app.commandLine.hasSwitch('no-sandbox') || process.argv.includes('--no-sandbox') ? ['--no-sandbox'] : []);
+
+async function check({ receiverOnly, obsOnly, version }) {
   const current = version || app.getVersion();
   if (!app.isPackaged && !process.env.VT_UPDATE_API) return { state: 'dev', current };
   let res;
@@ -45,8 +49,8 @@ async function check({ receiverOnly, version }) {
   const rel = await res.json();
   const latest = String(rel.tag_name || '').replace(/^v/, '');
   if (!isNewer(latest, current)) return { state: 'latest', current, latest };
-  const asset = (rel.assets || []).find((a) => a.name === assetName(receiverOnly));
-  if (!asset) return { state: 'error', current, latest, error: `Release ${rel.tag_name} has no ${assetName(receiverOnly)}` };
+  const asset = (rel.assets || []).find((a) => a.name === assetName(receiverOnly, obsOnly));
+  if (!asset) return { state: 'error', current, latest, error: `Release ${rel.tag_name} has no ${assetName(receiverOnly, obsOnly)}` };
   return {
     state: 'available', current, latest, url: asset.browser_download_url, size: asset.size,
     notes: String(rel.body || '').slice(0, 2000), page: rel.html_url,
@@ -157,7 +161,7 @@ async function install(info, { onProgress, quit, signal }) {
   const newExe = path.join(root, path.basename(process.execPath));
   if (!fs.existsSync(newExe)) throw new Error('The downloaded update does not contain ' + path.basename(process.execPath));
   const target = path.dirname(process.execPath);
-  const args = ['--vt-apply-update', '--vt-target=' + target, '--vt-wait-pid=' + process.pid];
+  const args = ['--vt-apply-update', '--vt-target=' + target, '--vt-wait-pid=' + process.pid, ...passArgs()];
   spawn(newExe, args, { detached: true, stdio: 'ignore', cwd: root }).unref();
   await quit();
 }
@@ -199,11 +203,11 @@ function applyIfRequested() {
       }
       if (lastErr) throw lastErr;
       log('apply: copied, restarting');
-      spawn(installedExe, ['--vt-updated'], { detached: true, stdio: 'ignore', cwd: target }).unref();
+      spawn(installedExe, ['--vt-updated', ...passArgs()], { detached: true, stdio: 'ignore', cwd: target }).unref();
     } catch (e) {
       log('apply failed: ' + (e.stack || e.message));
       // never leave you with nothing: start the version you had, and say what happened
-      try { if (fs.existsSync(installedExe)) spawn(installedExe, ['--vt-update-failed'], { detached: true, stdio: 'ignore', cwd: target }).unref(); } catch {}
+      try { if (fs.existsSync(installedExe)) spawn(installedExe, ['--vt-update-failed', ...passArgs()], { detached: true, stdio: 'ignore', cwd: target }).unref(); } catch {}
     }
     app.exit(0);
   })();

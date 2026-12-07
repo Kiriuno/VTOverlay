@@ -26,6 +26,7 @@ const SEND_INTERVAL_MS = 33; // ~30 Hz
 const PAGE = new URLSearchParams(location.search);
 const GUEST_CODE = (PAGE.get('join') || '').toUpperCase();
 const GUEST = !!GUEST_CODE;
+const NO_SCREEN = PAGE.has('noscreen'); // OBS build (Linux): the avatar is never drawn over your screen
 const GUEST_NAME = (PAGE.get('name') || '').slice(0, 24);
 // Hosting a room with co-hosts (start screen: "With co-hosts"). A normal broadcast takes no co-hosts.
 // "OBS only": only the camera output, nothing goes to viewers; co-hosts can still join (then a code is needed).
@@ -970,6 +971,7 @@ let lastMirrorPos = '';
 // only for a viewer in Full screen mode: if they leave it (or leave), yours goes away too
 // (or your own screen, see selfViewer below; a co-host's is always the host's own screen)
 const mirrorTarget = () => {
+  if (NO_SCREEN) return null;
   if (GUEST) return selfViewer;
   const v = curViewer();
   if (v?.self) return v;
@@ -1831,7 +1833,7 @@ document.querySelectorAll('#tabs button').forEach((b) => (b.onclick = () => {
 
 // With co-hosts and nobody watching, your own screen stands in for a viewer (to place everyone and
 // "Show on my screen"). It isn't a viewer: not in the list, and only co-hosts hear about it.
-const selfAllowed = () => !GUEST && maxModels() >= 2;
+const selfAllowed = () => !GUEST && !NO_SCREEN && maxModels() >= 2;
 function setSelfScreen() {
   if (GUEST) return;
   if (!selfAllowed()) { selfViewer = null; return; }

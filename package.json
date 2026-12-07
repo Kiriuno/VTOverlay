@@ -1,6 +1,6 @@
 {
   "name": "vtoverlay",
-  "version": "0.9.2",
+  "version": "0.9.3",
   "description": "Stream your VTuber avatar onto a friend's desktop",
   "main": "main.js",
   "scripts": {
@@ -10,7 +10,8 @@
     "package-win": "node scripts/package.js full",
     "package-viewer": "node scripts/package.js viewer",
     "package-all": "node scripts/package.js full viewer",
-    "release-zips": "node scripts/package.js full viewer --zip"
+    "release-zips": "node scripts/package.js full viewer --zip",
+    "release-zip-linux": "node scripts/package.js obs --platform=linux --zip"
   },
   "author": "",
   "license": "MIT",

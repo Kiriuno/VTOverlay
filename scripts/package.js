@@ -2,6 +2,7 @@
 //   node scripts/package.js full     -> dist/VTOverlay-win32-x64          (broadcast + view)
 //   node scripts/package.js viewer   -> dist/VTOverlay-Viewer-win32-x64   (view only, smaller, no webcam code)
 //   node scripts/package.js full viewer   -> both
+//   node scripts/package.js obs --platform=linux -> dist/VTOverlay-OBS-linux-x64 (the Linux version: camera output for OBS only)
 //   add --zip to also write release zips (dist/VTOverlay-win32-x64.zip, …), what GitHub releases need
 //   add --platform=linux to build for another OS (used to test the updater)
 const path = require('path');
@@ -17,7 +18,20 @@ const VIEWER_IGNORED = [/^\/src\/sender\.(html|js)$/, /^\/node_modules\/@mediapi
 const TARGETS = {
   full: { name: 'VTOverlay', ignore: ALWAYS_IGNORED, receiverOnly: false },
   viewer: { name: 'VTOverlay-Viewer', ignore: [...ALWAYS_IGNORED, ...VIEWER_IGNORED], receiverOnly: true },
+  obs: { name: 'VTOverlay-OBS', ignore: ALWAYS_IGNORED, receiverOnly: false, obsOnly: true },
 };
+
+// Linux: Chromium's sandbox needs user namespaces or a root-owned chrome-sandbox; some systems (Ubuntu
+// 24.04+ for apps not installed by the package manager) allow neither, and the app wouldn't start.
+const START_SH = (exe) => `#!/bin/sh
+# Starts ${exe}. Uses Chromium's sandbox when this system allows it, otherwise starts without it.
+DIR="$(cd "$(dirname "$0")" && pwd)"
+APP="$DIR/${exe}"
+SB="$DIR/chrome-sandbox"
+if [ -u "$SB" ] && [ "$(stat -c %u "$SB")" = 0 ]; then exec "$APP" "$@"; fi
+if unshare -Ur true 2>/dev/null; then exec "$APP" "$@"; fi
+exec "$APP" --no-sandbox "$@"
+`;
 
 const PLATFORM = (process.argv.find((a) => a.startsWith('--platform=')) || '--platform=win32').split('=')[1];
 const ZIP = process.argv.includes('--zip');
@@ -73,12 +87,14 @@ async function build(key) {
       const file = path.join(buildPath, 'package.json');
       const json = JSON.parse(fs.readFileSync(file, 'utf8'));
       json.vtReceiverOnly = t.receiverOnly;
+      if (t.obsOnly) json.vtObsOnly = true;
       json.productName = t.name.replace('-', ' ');
       fs.writeFileSync(file, JSON.stringify(json, null, 2));
     }],
   });
   await lockDown(out, t.name);
   fs.copyFileSync(path.join(ROOT, 'README.md'), path.join(out, 'README.md'));
+  if (PLATFORM === 'linux') fs.writeFileSync(path.join(out, 'start.sh'), START_SH(t.name), { mode: 0o755 });
   console.log(`✔ ${t.name} → ${path.relative(ROOT, out)}`);
   if (ZIP) {
     // zip = one top-level folder, named exactly as the updater expects: <Name>-<platform>-<arch>.zip

@@ -1,4 +1,4 @@
-# Builds both Windows apps and publishes them as a GitHub release when you push a version tag.
+# Builds both Windows apps (and the Linux OBS version) and publishes them as a GitHub release when you push a version tag.
 #
 #   1. bump "version" in package.json (e.g. 0.6.1) and commit
 #   2. git tag v0.6.1 && git push && git push --tags
@@ -40,6 +40,9 @@ jobs:
       - name: Build both apps and zip them
         run: npm run release-zips
 
+      - name: Build the Linux OBS version and zip it
+        run: npm run release-zip-linux
+
       - name: Publish the release
         if: startsWith(github.ref, 'refs/tags/')
         env:
@@ -48,6 +51,7 @@ jobs:
           gh release create "$GITHUB_REF_NAME" \
             dist/VTOverlay-win32-x64.zip \
             dist/VTOverlay-Viewer-win32-x64.zip \
+            dist/VTOverlay-OBS-linux-x64.zip \
             --title "VTOverlay $GITHUB_REF_NAME" \
             --generate-notes
 

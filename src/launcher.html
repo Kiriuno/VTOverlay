@@ -62,18 +62,18 @@
     </div>
   </section>
 
-  <section class="card">
+  <section class="card" id="recvCard">
     <h2>Show a friend's avatar</h2>
     <p class="muted">Enter the code your friend gave you.</p>
     <input id="name" type="text" maxlength="24" placeholder="Your name (optional)" autocomplete="off" spellcheck="false">
     <input id="code" type="text" maxlength="6" placeholder="ROOM CODE" autocomplete="off" spellcheck="false" style="width:100%">
 
-    <div class="label">Show the avatar</div>
+    <div id="recvModes"><div class="label">Show the avatar</div>
     <div class="modes">
       <button class="mode" data-mode="floating"><b>Floating</b><span>Small see-through widget you drag anywhere</span></button>
       <button class="mode" data-mode="window"><b>Window</b><span>A normal window you can resize or minimise</span></button>
       <button class="mode" data-mode="screen"><b>Full screen</b><span>Over a whole monitor; the broadcaster moves it</span></button>
-    </div>
+    </div></div>
 
     <div id="screenOpts" hidden>
       <div class="label">Monitor</div>
@@ -167,6 +167,17 @@
       });
     }
     else checkUpdates(false, cfg.autoUpdate);
+    if (cfg.obsBuild) { // camera output for OBS only: nothing to watch here
+      $('send').textContent = 'Start'; $('send').title = 'Your avatar for OBS (co-hosts optional)';
+      $('sendRoom').hidden = true; $('sendObs').hidden = true;
+      document.querySelector('#sendCard p').textContent = 'Your webcam drives your VRM avatar, shown in a window for OBS to capture.';
+      $('recvCard').querySelector('h2').textContent = "Join a friend's broadcast";
+      $('recvCard').querySelector('p').textContent = 'Stand next to them with your own avatar (if they allow co-hosts).';
+      for (const id of ['recvModes', 'screenOpts', 'recv']) $(id).hidden = true;
+      $('joinAvatar').classList.add('primary');
+      $('viewerTag').hidden = false; $('viewerTag').textContent = ' OBS';
+      document.querySelector('.sub').textContent = 'Your avatar for OBS, live from your webcam.'; document.title = 'VTOverlay OBS';
+    }
     if (cfg.receiverOnly) { $('sendCard').hidden = true; $('joinAvatar').hidden = true; $('viewerTag').hidden = false; document.querySelector('.sub').textContent = "See a friend's avatar on your desktop, live."; document.title = 'VTOverlay Viewer'; }
     const saved = store.get('rx-display', null);
     $('display').innerHTML = cfg.displays.map((d) => `<option value="${d.id}">${d.label}</option>`).join('');
