@@ -64,7 +64,7 @@ Grab the latest version from **[Releases](https://github.com/Kiriuno/VTOverlay/r
 
 ### Linux (OBS version)
 
-The Linux version only does the **OBS only** part: your avatar in the camera output window for OBS (or a virtual camera), with **Avatars in the room** to let friends join as co-hosts. It can also **Join with my avatar** in a friend's room as a co-host. Nothing is ever shown over your screen: no watching, no Full screen or floating avatar and no **Show on my screen**. In OBS, capture the camera output window (on Wayland: *Screen Capture (PipeWire)*, then pick that window). Hotkeys may not work on Wayland, since it doesn't let apps listen for keys while another app has focus. It updates itself like the Windows versions.
+The Linux version only does the **OBS only** part: your avatar in the camera output window for OBS (or a virtual camera), with **Avatars in the room** to let friends join as co-hosts. It can also **Join with my avatar** in a friend's room as a co-host. Nothing is ever shown over your screen: no watching, no Full screen or floating avatar and no **Show on my screen**. In OBS, capture the camera output window (on Wayland: *Screen Capture (PipeWire)*, then pick that window). Hotkeys work everywhere on X11. On Wayland they go through the desktop's global shortcuts (KDE Plasma, GNOME 48 and later, Hyprland), which may ask you once to allow them; where the desktop doesn't offer that, they work only while a VTOverlay window has focus. It updates itself like the Windows versions.
 
 ### Several avatars in one room
 

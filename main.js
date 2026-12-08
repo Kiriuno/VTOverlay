@@ -56,6 +56,9 @@ app.commandLine.appendSwitch('disable-renderer-backgrounding');
 app.commandLine.appendSwitch('disable-background-timer-throttling');
 app.commandLine.appendSwitch('disable-backgrounding-occluded-windows');
 app.commandLine.appendSwitch('disable-features', 'CalculateNativeWinOcclusion,IntensiveWakeUpThrottling');
+// Linux on Wayland: apps can't grab keys themselves; global hotkeys go through the desktop's
+// "global shortcuts" portal instead (KDE Plasma, GNOME 48+, Hyprland), which may ask you once to allow them.
+if (process.platform === 'linux') app.commandLine.appendSwitch('enable-features', 'GlobalShortcutsPortal');
 
 protocol.registerSchemesAsPrivileged([{
   scheme: 'app',
@@ -208,6 +211,7 @@ function showLauncher() {
   });
   mainWin.loadURL(pageUrl('launcher.html'));
   mainWin.on('closed', () => { mainWin = null; });
+  watchHotkeysIn(mainWin);
 }
 
 // "just updated" / "update failed" are shown on the first start screen of this launch only; coming
@@ -293,14 +297,53 @@ function startSenderPage(params = {}) {
 // The page sends the full list [{ accel, id }]; we register them and report which ones failed
 // (usually because another app already owns that combination).
 let senderHotkeys = [];
+let senderHotkeyList = []; // every hotkey asked for, for the Linux fallback below
+// Linux: where the desktop has no global shortcuts (some Wayland ones), the hotkeys still work while a
+// VTOverlay window (broadcaster or camera output) has focus. A key caught both ways counts once.
+const lastHotkey = new Map();
+function fireHotkey(id) {
+  const t = Date.now();
+  if (t - (lastHotkey.get(id) || 0) < 250) return;
+  lastHotkey.set(id, t);
+  mainWin?.webContents.send('hotkey', id);
+}
+const NAMED_CODES = {
+  ArrowUp: 'Up', ArrowDown: 'Down', ArrowLeft: 'Left', ArrowRight: 'Right', Space: 'Space', Tab: 'Tab', Enter: 'Enter',
+  NumpadEnter: 'Enter', Insert: 'Insert', Delete: 'Delete', Home: 'Home', End: 'End', PageUp: 'PageUp', PageDown: 'PageDown',
+  NumpadAdd: 'numadd', NumpadSubtract: 'numsub', NumpadMultiply: 'nummult', NumpadDivide: 'numdiv', NumpadDecimal: 'numdec',
+  Pause: 'Pause', ScrollLock: 'Scrolllock',
+};
+// the same "Ctrl+Alt+H" text the broadcaster page writes when you set a hotkey
+function accelOf(input) {
+  const c = input.code || '';
+  let m, key;
+  if ((m = /^Key([A-Z])$/.exec(c))) key = /^[a-z]$/i.test(input.key) ? input.key.toUpperCase() : m[1];
+  else if ((m = /^Digit(\d)$/.exec(c))) key = m[1];
+  else if ((m = /^Numpad(\d)$/.exec(c))) key = 'num' + m[1];
+  else if ((m = /^F(\d{1,2})$/.exec(c))) key = 'F' + m[1];
+  else key = NAMED_CODES[c];
+  if (!key) return null;
+  return [input.control && 'Ctrl', input.alt && 'Alt', input.shift && 'Shift', input.meta && 'Super', key].filter(Boolean).join('+');
+}
+function watchHotkeysIn(win) {
+  if (process.platform !== 'linux') return;
+  win.webContents.on('before-input-event', (e, input) => {
+    if (input.type !== 'keyDown' || input.isAutoRepeat || !senderHotkeyList.length) return;
+    const a = accelOf(input);
+    const hit = a && senderHotkeyList.find((h) => h.accel === a);
+    if (hit) { e.preventDefault(); fireHotkey(hit.id); }
+  });
+}
 function setSenderHotkeys(list) {
   for (const accel of senderHotkeys) { try { globalShortcut.unregister(accel); } catch {} }
   senderHotkeys = [];
+  senderHotkeyList = (list || []).filter((h) => h && typeof h.accel === 'string');
   const results = {};
   for (const { accel, id } of list || []) {
     let ok = false;
     try {
-      ok = !globalShortcut.isRegistered(accel) && globalShortcut.register(accel, () => mainWin?.webContents.send('hotkey', id));
+      const fire = process.platform === 'linux' ? () => fireHotkey(id) : () => mainWin?.webContents.send('hotkey', id);
+      ok = !globalShortcut.isRegistered(accel) && globalShortcut.register(accel, fire);
     } catch { ok = false; }
     if (ok) senderHotkeys.push(accel);
     results[id] = ok;
@@ -324,6 +367,7 @@ ipcMain.on('output-open', (_e, opts = {}) => {
   outputWin.removeMenu();
   outputWin.loadURL(pageUrl('output.html', { bg }));
   const me = outputWin;
+  watchHotkeysIn(me);
   me.on('closed', () => { if (outputWin === me) outputWin = null; try { mainWin?.webContents.send('output-closed'); } catch {} });
 });
 ipcMain.on('output-close', () => closeOutput());
